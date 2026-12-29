@@ -56,24 +56,23 @@
             <input type="text" required v-model="regRoll" class="w-full rounded-md border border-slate-300 py-2 px-3 text-sm focus:ring-2 focus:ring-[#4db03c] focus:border-[#4db03c] outline-none" placeholder="e.g. 24E51A6634">
           </div>
 
-          <!-- Select Company -->
+          <!-- Select Project -->
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Select Company</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Select Project</label>
             <select 
               v-model="regCompany" 
-              @change="onCompanyChange" 
               required
               class="w-full rounded-md border border-slate-300 py-2 px-3 text-sm focus:ring-2 focus:ring-[#4db03c] focus:border-[#4db03c] outline-none bg-white text-slate-800 font-medium"
             >
-              <option value="CallHealth">CallHealth</option>
-              <option value="Succeed International">Succeed International</option>
+              <option value="" disabled>{{ projects.length ? 'Choose a project' : 'Loading projects...' }}</option>
+              <option v-for="project in projects" :key="project.id" :value="project.name">{{ project.name }}</option>
             </select>
           </div>
 
           <!-- Dynamic Team Selection -->
           <div>
             <div class="flex items-center justify-between mb-1">
-              <label class="block text-xs font-semibold text-slate-700">Select Team ({{ regCompany }})</label>
+              <label class="block text-xs font-semibold text-slate-700">Select Team</label>
               <span v-if="isFetchingTeams" class="text-[10px] text-[#4db03c] font-medium">Loading teams...</span>
             </div>
             <select 
@@ -85,11 +84,8 @@
               <option v-for="team in availableRegTeams" :key="team.id || team.name" :value="team.name">
                 {{ team.name }}
               </option>
-              <option v-if="!isFetchingTeams && availableRegTeams.length === 0" disabled value="">
-                No teams found for {{ regCompany }}
-              </option>
             </select>
-            <p class="text-[11px] text-slate-500 mt-1">
+            <p v-if="regCompany" class="text-[11px] text-slate-500 mt-1">
               Showing {{ availableRegTeams.length }} team{{ availableRegTeams.length === 1 ? '' : 's' }} in {{ regCompany }}
             </p>
           </div>
@@ -97,7 +93,7 @@
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
             <div class="relative">
-              <input :type="showRegPass ? 'text' : 'password'" required v-model="regPass" class="w-full rounded-md border border-slate-300 py-2 pl-3 pr-10 text-sm focus:ring-2 focus:ring-[#4db03c] focus:border-[#4db03c] outline-none" placeholder="Create a password">
+              <input :type="showRegPass ? 'text' : 'password'" required minlength="6" v-model="regPass" class="w-full rounded-md border border-slate-300 py-2 pl-3 pr-10 text-sm focus:ring-2 focus:ring-[#4db03c] focus:border-[#4db03c] outline-none" placeholder="Create a password">
               <button type="button" @click="showRegPass = !showRegPass" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600">
                 <svg v-if="!showRegPass" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
                 <svg v-else class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.542-7a10.05 10.05 0 011.53-3.16l2.16 2.16m3.85-3.85a3.001 3.001 0 00-3.85-3.85l2.16-2.16c.55-.16 1.13-.25 1.73-.25 4.478 0 8.268 2.943 9.542 7a10.05 10.05 0 01-2.14 3.74m-4.66-4.66l-5.6 5.6M3 3l18 18" /></svg>
@@ -107,6 +103,7 @@
           <button type="submit" :disabled="authStore.isLoading" class="w-full bg-[#4db03c] hover:bg-[#439c34] text-white font-semibold py-2.5 rounded-md transition-colors text-sm disabled:opacity-70">
             Create Account
           </button>
+          <p class="text-[11px] text-slate-500 text-center">Already registered? Log in and open My Projects to join another one.</p>
         </form>
 
         <!-- Admin Login -->
@@ -138,6 +135,7 @@
 import { ref, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { apiFetch } from '../api'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -151,12 +149,13 @@ const loginRoll = ref('')
 const loginPass = ref('')
 const regName = ref('')
 const regRoll = ref('')
-const regCompany = ref('CallHealth')
+const regCompany = ref('')
 const regTeam = ref('')
 const regPass = ref('')
 const adminUser = ref('')
 const adminPass = ref('')
 
+const projects = ref([])
 const availableRegTeams = ref([])
 const isFetchingTeams = ref(false)
 
@@ -164,66 +163,44 @@ const fetchTeamsForCompany = async (company) => {
   isFetchingTeams.value = true
   regTeam.value = ''
   availableRegTeams.value = []
+  let teams = []
   try {
-    const baseUrl = import.meta.env.VITE_API_BASE_URL || ''
-    const res = await fetch(`${baseUrl}/api/teams?company=${encodeURIComponent(company)}`)
-    if (res.ok) {
-      const data = await res.json()
-      if (Array.isArray(data)) {
-        // Strictly filter to ensure only teams belonging to this company are shown
-        const compTarget = (company || '').trim().toLowerCase()
-        availableRegTeams.value = data.filter(t => {
-          if (!t || !t.name) return false
-          const tc = (t.company || '').trim().toLowerCase()
-          if (compTarget.includes('succeed')) {
-            return tc.includes('succeed')
-          } else {
-            return tc.includes('callhealth') || !tc.includes('succeed')
-          }
-        })
-      } else {
-        availableRegTeams.value = []
-      }
-    } else {
-      availableRegTeams.value = []
-    }
+    const res = await apiFetch(`/api/teams?company=${encodeURIComponent(company)}`)
+    if (res.ok) teams = await res.json()
   } catch (err) {
-    console.error("Failed to load company teams:", err)
-    availableRegTeams.value = []
-  } finally {
-    isFetchingTeams.value = false
+    console.error("Failed to load project teams:", err)
   }
+  if (company !== regCompany.value) return // another project was picked meanwhile
+  availableRegTeams.value = teams
+  isFetchingTeams.value = false
 }
 
-// Watch regCompany so whenever the user changes the dropdown, teams immediately refresh
+// Whenever the user picks a project, load its teams
 watch(regCompany, (newVal) => {
   if (newVal) {
     fetchTeamsForCompany(newVal)
   }
 })
 
-const onCompanyChange = () => {
-  fetchTeamsForCompany(regCompany.value)
+const fetchProjects = async () => {
+  try {
+    const res = await apiFetch('/api/projects')
+    if (res.ok) projects.value = await res.json()
+  } catch (err) {
+    console.error("Failed to load projects:", err)
+  }
 }
 
 const switchToRegister = () => {
   authMode.value = 'register'
-  fetchTeamsForCompany(regCompany.value)
+  if (projects.value.length === 0) fetchProjects()
 }
 
-onMounted(() => {
-  fetchTeamsForCompany(regCompany.value)
-})
+onMounted(fetchProjects)
 
 const handleLogin = async () => {
   const success = await authStore.login(loginRoll.value, loginPass.value)
-  if (success) {
-    if (authStore.user.role === 'admin' || authStore.user.role === 'viewer') {
-      router.push('/admin/select-company')
-    } else {
-      router.push('/dashboard')
-    }
-  }
+  if (success) router.push('/dashboard')
 }
 
 const handleRegister = async () => {
@@ -239,6 +216,6 @@ const handleRegister = async () => {
 
 const handleAdminLogin = async () => {
   const success = await authStore.adminLogin(adminUser.value, adminPass.value)
-  if (success) router.push('/admin/select-company')
+  if (success) router.push('/admin/overview')
 }
 </script>

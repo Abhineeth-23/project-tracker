@@ -1,6 +1,6 @@
 <template>
-  <div class="min-h-screen pb-12 bg-slate-50">
-    <header :class="['text-white shadow-sm sticky top-0 z-40 transition-colors duration-200', authStore.user?.company === 'Succeed International' ? 'bg-[#1e40af]' : 'bg-[#193099]']">
+  <div class="min-h-screen pb-12 bg-slate-50" :style="themeVars(authStore.user?.theme)">
+    <header :class="['text-white shadow-sm sticky top-0 z-40 transition-colors duration-200', 'bg-[var(--brand)]']">
       <div class="px-4 md:px-6 py-3.5 flex flex-col sm:flex-row justify-between items-center gap-3">
         <div class="flex items-center space-x-3 w-full sm:w-auto justify-center sm:justify-start">
           <div class="p-2 bg-white/10 rounded-md border border-white/15 shadow-sm shrink-0">
@@ -8,7 +8,7 @@
           </div>
           <div class="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
             <div class="flex items-center gap-1.5">
-              <span class="text-base md:text-lg font-bold tracking-tight text-white">{{ authStore.user?.company || 'CallHealth' }}</span>
+              <span class="text-base md:text-lg font-bold tracking-tight text-white">{{ authStore.user?.company }}</span>
               <span class="text-white/40">•</span>
               <span class="text-base md:text-lg font-bold text-white tracking-wide">HITAM</span>
             </div>
@@ -21,11 +21,15 @@
             <svg class="w-3 h-3 md:w-4 md:h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
             <span class="truncate max-w-[80px] md:max-w-[120px]">{{ authStore.user?.name }}</span>
             <span class="opacity-50">|</span>
-            <span class="font-bold text-xs md:text-sm" :class="authStore.user?.company === 'Succeed International' ? 'text-white' : 'text-[#6fb733]'">{{ authStore.user?.team || 'Unassigned' }}</span>
+            <span class="font-bold text-xs md:text-sm">{{ authStore.user?.team || 'Unassigned' }}</span>
             <button @click="openChangeTeamModal" class="ml-1 px-1.5 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[10px] uppercase font-bold text-white transition-colors" title="Change Team Module">
               Change
             </button>
           </span>
+          <select v-if="approvedProjects.length > 1" :value="authStore.user.company" @change="openProject($event.target.value)" aria-label="Switch project" class="max-w-[180px] bg-white text-slate-800 text-xs font-semibold rounded-md px-2 py-1.5 outline-none">
+            <option v-for="p in approvedProjects" :key="p.membershipId" :value="p.company">{{ p.company }}</option>
+          </select>
+          <button @click="showMyProjects = true" class="text-xs font-semibold text-white px-2.5 py-1.5 rounded-md hover:bg-white/10 border border-white/20">My Projects</button>
           <button @click="handleLogout" class="hover:bg-white/20 p-2 md:px-3 md:py-1.5 rounded-md transition-all flex items-center gap-1.5 shrink-0">
             <span class="hidden sm:inline text-sm font-medium">Logout</span>
             <svg class="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
@@ -33,8 +37,8 @@
         </div>
       </div>
 
-      <div :class="['flex px-2 md:px-6 space-x-1 md:space-x-2 pt-1.5 overflow-x-auto no-scrollbar border-t border-white/10', authStore.user?.company === 'Succeed International' ? 'bg-[#1e3a8a]' : 'bg-[#12226e]']">
-        <button v-for="tab in TABS" :key="tab.id" @click="activeTab = tab.id" :class="['px-4 md:px-5 py-2.5 text-xs md:text-sm font-semibold rounded-t-md transition-all flex items-center gap-2 whitespace-nowrap shrink-0', activeTab === tab.id ? (authStore.user?.company === 'Succeed International' ? 'bg-slate-50 text-blue-700 font-bold' : 'bg-slate-50 text-[#193099] font-bold border-t-2 border-t-[#6fb733]') : 'text-blue-100 hover:bg-white/10']">
+      <div :class="['flex px-2 md:px-6 space-x-1 md:space-x-2 pt-1.5 overflow-x-auto no-scrollbar border-t border-white/10', 'bg-[var(--brand-dark)]']">
+        <button v-for="tab in TABS" :key="tab.id" @click="activeTab = tab.id" :class="['px-4 md:px-5 py-2.5 text-xs md:text-sm font-semibold rounded-t-md transition-all flex items-center gap-2 whitespace-nowrap shrink-0', activeTab === tab.id ? 'bg-slate-50 text-[var(--brand)] font-bold border-t-2 border-t-[var(--accent)]' : 'text-blue-100 hover:bg-white/10']">
           <span v-html="tab.icon"></span> {{ tab.label }}
         </button>
       </div>
@@ -57,7 +61,7 @@
                   </button>
                 </span>
                 <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-                  {{ authStore.user?.company || 'CallHealth' }}
+                  {{ authStore.user?.company }}
                 </span>
                 <span class="text-xs text-slate-400">•</span>
                 <span class="text-xs font-semibold text-slate-500 font-mono">{{ todayFormattedLong }}</span>
@@ -74,7 +78,7 @@
             <div v-if="authStore.user?.team && !hasLoggedToday" class="shrink-0">
               <button 
                 @click="quickStartLog" 
-                :class="['w-full md:w-auto inline-flex items-center justify-center gap-2 text-white font-semibold px-4 py-2.5 rounded-md shadow-sm transition-colors text-xs md:text-sm', authStore.user?.company === 'Succeed International' ? 'bg-blue-700 hover:bg-blue-800' : 'bg-[#6fb733] hover:bg-[#5da02a]']"
+                :class="['w-full md:w-auto inline-flex items-center justify-center gap-2 text-white font-semibold px-4 py-2.5 rounded-md shadow-sm transition-colors text-xs md:text-sm', 'bg-[var(--accent)] hover:bg-[var(--accent-dark)]']"
               >
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
                 Log Today's Work
@@ -427,7 +431,7 @@
                 {{ message }}
               </div>
               
-              <button type="submit" :disabled="isSubmitting || !isFormValid" :class="['w-full font-semibold py-3 rounded-md shadow-sm transition-colors text-sm', isSubmitting || !isFormValid ? 'bg-slate-200 text-slate-400 cursor-not-allowed border border-slate-300' : (editingLogId ? 'bg-amber-600 hover:bg-amber-700 text-white' : (authStore.user?.company === 'Succeed International' ? 'bg-blue-700 hover:bg-blue-800 text-white' : 'bg-[#6fb733] hover:bg-[#5da02a] text-white'))]">
+              <button type="submit" :disabled="isSubmitting || !isFormValid" :class="['w-full font-semibold py-3 rounded-md shadow-sm transition-colors text-sm', isSubmitting || !isFormValid ? 'bg-slate-200 text-slate-400 cursor-not-allowed border border-slate-300' : (editingLogId ? 'bg-amber-600 hover:bg-amber-700 text-white' : 'bg-[var(--accent)] hover:bg-[var(--accent-dark)] text-white')]">
                 {{ isSubmitting ? 'Saving...' : (!isFormValid ? 'Fill required fields to submit' : (editingLogId ? 'Update Existing Log' : 'Submit Daily Update')) }}
               </button>
               
@@ -483,8 +487,8 @@
             <div v-for="mom in filteredMoMs" :key="mom.id" class="border border-slate-200 rounded-xl overflow-hidden shadow-sm transition-all bg-white">
               <div @click="toggleMoM(mom.id)" class="px-4 md:px-5 py-4 cursor-pointer hover:bg-slate-50 flex items-center justify-between group">
                 <div class="flex items-center gap-3 md:gap-4">
-                  <div :class="['p-2.5 rounded-lg text-white shrink-0', mom.file_path ? 'bg-amber-500' : 'bg-blue-500']">
-                    <svg v-if="mom.file_path" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
+                  <div :class="['p-2.5 rounded-lg text-white shrink-0', mom.file_name ? 'bg-amber-500' : 'bg-blue-500']">
+                    <svg v-if="mom.file_name" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
                     <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                   </div>
                   <div>
@@ -506,7 +510,7 @@
                   </div>
                 </div>
 
-                <div v-if="mom.file_path" class="bg-white border border-slate-200 rounded-lg p-3 md:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mt-3">
+                <div v-if="mom.file_name" class="bg-white border border-slate-200 rounded-lg p-3 md:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mt-3">
                   <div class="flex items-center gap-3 overflow-hidden w-full">
                     <svg class="w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
                     <span class="text-xs md:text-sm font-medium text-slate-700 truncate">{{ mom.file_name }}</span>
@@ -550,7 +554,7 @@
 
         <div v-else class="space-y-8 relative before:absolute before:inset-y-0 before:left-4 md:before:left-6 before:w-0.5 before:bg-slate-200 pl-8 md:pl-12">
           <div v-for="day in paginatedFeedDays" :key="day.date" class="relative group">
-            <div class="absolute left-[-32px] md:left-[-48px] w-6 h-6 md:w-8 md:h-8 rounded-full border-4 border-slate-50 shadow-sm z-10 flex items-center justify-center text-white text-[10px] font-bold" :class="authStore.user?.company === 'Succeed International' ? 'bg-blue-700' : 'bg-[#193099]'">
+            <div class="absolute left-[-32px] md:left-[-48px] w-6 h-6 md:w-8 md:h-8 rounded-full border-4 border-slate-50 shadow-sm z-10 flex items-center justify-center text-white text-[10px] font-bold" :class="'bg-[var(--brand)]'">
               ✓
             </div>
             
@@ -697,6 +701,8 @@
         </div>
       </div>
 
+      <MyProjectsModal v-if="showMyProjects" @close="showMyProjects = false" @switch="openProject" />
+
       <!-- Change Team Modal -->
       <div v-if="showChangeTeamModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
         <div class="bg-white rounded-lg shadow-2xl border border-slate-200 w-full max-w-md p-6 overflow-hidden relative">
@@ -712,7 +718,7 @@
 
           <div class="mb-4">
             <p class="text-xs text-slate-500 mb-3">
-              Select the team module you are currently contributing to within <strong class="text-slate-700">{{ authStore.user?.company || 'your company' }}</strong>.
+              Select the team module you are currently contributing to within <strong class="text-slate-700">{{ authStore.user?.company }}</strong>.
             </p>
             <div v-if="changeTeamMessage" class="p-2.5 rounded-lg text-xs font-semibold mb-3" :class="changeTeamMessage.includes('Success') ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'">
               {{ changeTeamMessage }}
@@ -746,6 +752,9 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { apiFetch, errorText, openMoMFile } from '../api'
+import { themeVars } from '../theme'
+import MyProjectsModal from '../components/MyProjectsModal.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -792,17 +801,13 @@ const saveTeamChange = async () => {
   isUpdatingTeam.value = true
   changeTeamMessage.value = ''
   try {
-    const userCompany = authStore.user?.company || 'CallHealth'
-    const lookupKey = authStore.user.rollNumber || authStore.user.id
-    const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/users/${encodeURIComponent(lookupKey)}?company=${encodeURIComponent(userCompany)}`, {
-      method: 'PUT',
+    const res = await apiFetch('/api/users/me/team', {
+      method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ team: newTeamSelection.value, company: userCompany })
+      body: JSON.stringify({ team: newTeamSelection.value, company: authStore.user.company })
     })
     if (res.ok) {
-      const updated = await res.json()
-      authStore.user.team = updated.team
-      localStorage.setItem('trackerUser', JSON.stringify(authStore.user))
+      authStore.saveStudent(await res.json())
       changeTeamMessage.value = 'Success! Module updated.'
       setTimeout(() => {
         showChangeTeamModal.value = false
@@ -940,63 +945,56 @@ const handleDateChange = () => {
 watch(selectedDate, handleDateChange)
 
 // --- API FETCHING ---
-onMounted(async () => {
+const loadProjectData = async () => {
+  const userCompany = authStore.user?.company
+  if (!userCompany) return
   try {
-    // Refresh user profile if it's a student (id > 0)
-    if (authStore.user && (authStore.user.id > 0 || authStore.user.rollNumber)) {
-      try {
-        const userCompany = authStore.user?.company || 'CallHealth'
-        const lookupKey = authStore.user.rollNumber || authStore.user.id
-        const userRes = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/users/${encodeURIComponent(lookupKey)}?company=${encodeURIComponent(userCompany)}`)
-        if (userRes.ok) {
-          const freshUser = await userRes.json()
-          // Safety guard: only update if roll numbers match
-          if (!authStore.user.rollNumber || freshUser.rollNumber.toUpperCase() === authStore.user.rollNumber.toUpperCase()) {
-            authStore.user = freshUser
-            localStorage.setItem('trackerUser', JSON.stringify(freshUser))
-          }
-        }
-      } catch (userErr) {
-        console.error("Failed to refresh user profile:", userErr)
-      }
-    }
-
-    const userCompany = authStore.user?.company || 'CallHealth'
     const comp = encodeURIComponent(userCompany)
+    const [rawLogs, mData, hData, tData] = await Promise.all([
+      apiFetch(`/api/logs?company=${comp}`),
+      apiFetch(`/api/mom/?company=${comp}`),
+      apiFetch(`/api/holidays/?company=${comp}`),
+      apiFetch(`/api/teams?company=${comp}`)
+    ].map(async (request) => (await request).json()))
+    if (userCompany !== authStore.user?.company) return // switched project meanwhile
 
-    const [logsRes, momRes, holidaysRes, teamsRes] = await Promise.all([
-      fetch(`${import.meta.env.VITE_API_BASE_URL}/api/logs?company=${comp}`),
-      fetch(`${import.meta.env.VITE_API_BASE_URL}/api/mom/?company=${comp}`),
-      fetch(`${import.meta.env.VITE_API_BASE_URL}/api/holidays/?company=${comp}`),
-      fetch(`${import.meta.env.VITE_API_BASE_URL}/api/teams?company=${comp}`)
-    ])
-    
-    // Process Teams
-    if (teamsRes.ok) {
-      const tData = await teamsRes.json()
-      if (Array.isArray(tData)) {
-        availableTeams.value = tData.map(t => t.name)
-      }
-    }
-    
-    // Process Logs using the new robust helper
-    const rawLogs = await logsRes.json()
-    if (Array.isArray(rawLogs)) {
-      allLogs.value = rawLogs
-      myLogs.value = processUserLogs(rawLogs)
-      handleDateChange()
-    }
-
-    const mData = await momRes.json()
+    availableTeams.value = Array.isArray(tData) ? tData.map(t => t.name) : []
+    allLogs.value = Array.isArray(rawLogs) ? rawLogs : []
+    myLogs.value = processUserLogs(allLogs.value)
     allMoMs.value = Array.isArray(mData) ? mData : []
-
-    const hData = await holidaysRes.json()
     allHolidays.value = Array.isArray(hData) ? hData : []
-
+    handleDateChange()
   } catch (err) {
     console.error("Failed to load dashboard data.", err)
   }
+}
+
+onMounted(async () => {
+  try {
+    await authStore.refreshStudent()
+  } catch (err) {
+    console.error("Failed to refresh user profile:", err)
+  }
+  if (authStore.user) await loadProjectData()
 })
+
+// --- MY PROJECTS ---
+const showMyProjects = ref(false)
+const approvedProjects = computed(() => (authStore.user?.projects || []).filter(p => p.status === 'approved'))
+
+const openProject = async (company) => {
+  showMyProjects.value = false
+  authStore.switchProject(company)
+  // Clear the old project first, so its logs can't be edited under the new one
+  allLogs.value = []
+  myLogs.value = []
+  allMoMs.value = []
+  allHolidays.value = []
+  availableTeams.value = []
+  message.value = ''
+  handleDateChange()
+  await loadProjectData()
+}
 
 // --- DAILY UPDATE LOGIC ---
 const isFormValid = computed(() => {
@@ -1019,46 +1017,49 @@ const submitLog = async () => {
   message.value = ''
   
   try {
-    const userCompany = authStore.user?.company || 'CallHealth'
+    const userCompany = authStore.user?.company
     const comp = encodeURIComponent(userCompany)
     const method = editingLogId.value ? 'PUT' : 'POST'
     const url = editingLogId.value 
-      ? `${import.meta.env.VITE_API_BASE_URL}/api/logs/${editingLogId.value}?company=${comp}`
-      : `${import.meta.env.VITE_API_BASE_URL}/api/logs`
+      ? `/api/logs/${editingLogId.value}?company=${comp}`
+      : `/api/logs`
 
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       method: method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        userId: authStore.user.id,
-        name: authStore.user.name,
-        rollNumber: authStore.user.rollNumber,
-        team: authStore.user.team,
         company: userCompany,
         hours: selectedHours.value,
         todayLog: todayLog.value,
         tomorrowGoal: tomorrowGoal.value,
         date: selectedDate.value,
-        suggestionType: showSuggestionForm.value ? suggestionType.value : null,
-        suggestionDescription: showSuggestionForm.value ? suggestionDescription.value : null,
-        suggestionDeadline: showSuggestionForm.value ? suggestionDeadline.value : null,
+        // Left out while the section is closed, so updating a log keeps the suggestion it already has
+        ...(showSuggestionForm.value && {
+          suggestionType: suggestionType.value,
+          suggestionDescription: suggestionDescription.value,
+          suggestionDeadline: suggestionDeadline.value
+        })
       })
     })
 
     if (res.ok) {
       message.value = editingLogId.value ? 'Success! Log updated.' : 'Success! Log saved.'
       setTimeout(() => message.value = '', 3000)
-      
+    } else {
+      message.value = await errorText(res, 'Error saving log.')
+    }
+
+    // 409: this day was already logged, for example in another tab
+    if (res.ok || res.status === 409) {
       // Auto-refresh logs table using the new robust helper
-      const newLogRes = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/logs?company=${comp}`)
+      const newLogRes = await apiFetch(`/api/logs?company=${comp}`)
       const newLogs = await newLogRes.json()
       if (Array.isArray(newLogs)) {
         allLogs.value = newLogs
         myLogs.value = processUserLogs(newLogs)
+        // The day now has a log, so submitting again must update it rather than add another
+        editingLogId.value = myLogs.value.find(log => log.date === selectedDate.value)?.id || null
       }
-    } else {
-      const errorData = await res.json()
-      message.value = errorData.detail || 'Error saving log.'
     }
   } catch (err) {
     message.value = 'Network error connecting to backend.'
@@ -1092,10 +1093,7 @@ const filteredMoMs = computed(() => {
   )
 })
 
-const viewMoM = (id) => {
-  const url = `${import.meta.env.VITE_API_BASE_URL}/api/mom/download/${id}`
-  window.open(url, '_blank')
-}
+const viewMoM = (id) => openMoMFile(id, authStore.user.company)
 
 const handleLogout = () => {
   authStore.logout()

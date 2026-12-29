@@ -3,7 +3,7 @@ import { useAuthStore } from '../stores/auth'
 import LoginView from '../views/LoginView.vue'
 import UserDashboardView from '../views/UserDashboardView.vue'
 import AdminDashboardView from '../views/AdminDashboardView.vue'
-import AdminCompanySelectView from '../views/AdminCompanySelectView.vue'
+import AdminOverviewView from '../views/AdminOverviewView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -11,7 +11,8 @@ const router = createRouter({
     { path: '/', redirect: '/login' },
     { path: '/login', component: LoginView },
     { path: '/dashboard', component: UserDashboardView, meta: { requiresAuth: true } },
-    { path: '/admin/select-company', name: 'admin-select-company', component: AdminCompanySelectView, meta: { requiresAdmin: true } },
+    { path: '/admin/overview', name: 'admin-overview', component: AdminOverviewView, meta: { requiresAdmin: true } },
+    { path: '/admin/select-company', redirect: '/admin/overview' },
     { path: '/admin', name: 'admin', component: AdminDashboardView, meta: { requiresAdmin: true } }
   ]
 })
@@ -32,12 +33,14 @@ router.beforeEach((to, from, next) => {
   } else if (to.meta.requiresAuth) {
     if (!auth.user) {
       next('/login')
+    } else if (isAdminOrViewer) {
+      next('/admin/overview')
     } else {
       next()
     }
   } else if (to.path === '/login' && auth.user) {
     if (isAdminOrViewer) {
-      next('/admin/select-company')
+      next('/admin/overview')
     } else {
       next('/dashboard')
     }

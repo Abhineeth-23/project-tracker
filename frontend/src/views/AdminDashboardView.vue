@@ -1,6 +1,6 @@
 <template>
-  <div class="min-h-screen bg-slate-50 font-sans pb-12">
-    <header :class="['text-white sticky top-0 z-40 shadow-sm transition-colors duration-200', activeCompany === 'Succeed International' ? 'bg-[#1e40af]' : 'bg-[#193099]']">
+  <div class="min-h-screen bg-slate-50 font-sans pb-12" :style="themeVars(activeProject)">
+    <header :class="['text-white sticky top-0 z-40 shadow-sm transition-colors duration-200', 'bg-[var(--brand)]']">
       <div class="px-4 md:px-6 py-3.5 flex flex-col sm:flex-row justify-between items-center gap-3">
         <div class="flex items-center space-x-3 w-full sm:w-auto justify-center sm:justify-start">
           <div class="p-2 bg-white/10 rounded-md border border-white/15 shadow-sm shrink-0">
@@ -17,26 +17,12 @@
           </div>
         </div>
         <div class="flex items-center space-x-2.5 w-full sm:w-auto justify-between sm:justify-end flex-wrap">
-          <!-- Workspace Switcher Pills -->
-          <div class="flex items-center bg-black/20 p-1 rounded-md border border-white/15">
-            <button 
-              @click="switchCompany('CallHealth')" 
-              :class="['px-2.5 py-1 rounded text-xs font-semibold transition-all', activeCompany === 'CallHealth' ? 'bg-white text-[#193099] shadow-sm' : 'text-white/80 hover:text-white']"
-            >
-              CallHealth
-            </button>
-            <button 
-              @click="switchCompany('Succeed International')" 
-              :class="['px-2.5 py-1 rounded text-xs font-semibold transition-all', activeCompany === 'Succeed International' ? 'bg-white text-blue-700 shadow-sm' : 'text-white/80 hover:text-white']"
-            >
-              Succeed Int'l
-            </button>
-          </div>
-
-          <router-link to="/admin/select-company" class="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-white/90 hover:text-white px-2.5 py-1.5 rounded-md hover:bg-white/10 transition-all border border-white/10" title="Switch Workspace Hub">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" /></svg>
-            <span>Hub</span>
+          <router-link to="/admin/overview" class="inline-flex items-center text-xs font-semibold text-white px-2.5 py-1.5 rounded-md hover:bg-white/10 transition-all border border-white/20">
+            All projects
           </router-link>
+          <select :value="activeCompany" @change="switchCompany($event.target.value)" aria-label="Switch project" class="max-w-[200px] bg-white text-slate-800 text-xs font-semibold rounded-md px-2 py-1.5 outline-none">
+            <option v-for="p in projects" :key="p.id" :value="p.name">{{ p.name }}{{ p.status === 'archived' ? ' (archived)' : '' }}</option>
+          </select>
 
           <span class="text-xs md:text-sm font-medium bg-black/20 px-3 py-1.5 rounded-md border border-white/10 flex items-center gap-1.5">
             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
@@ -50,8 +36,8 @@
         </div>
       </div>
 
-      <div :class="['flex px-2 md:px-6 space-x-1 md:space-x-2 pt-1.5 overflow-x-auto no-scrollbar transition-colors border-t border-white/10', activeCompany === 'Succeed International' ? 'bg-[#1e3a8a]' : 'bg-[#12226e]']">
-        <button v-for="tab in TABS" :key="tab.id" @click="activeTab = tab.id" :class="['px-4 md:px-5 py-2.5 text-xs md:text-sm font-semibold rounded-t-md transition-all flex items-center gap-2 whitespace-nowrap shrink-0', activeTab === tab.id ? (activeCompany === 'Succeed International' ? 'bg-slate-50 text-blue-700 font-bold' : 'bg-slate-50 text-[#193099] font-bold border-t-2 border-t-[#6fb733]') : 'text-blue-100 hover:bg-white/10']">
+      <div :class="['flex px-2 md:px-6 space-x-1 md:space-x-2 pt-1.5 overflow-x-auto no-scrollbar transition-colors border-t border-white/10', 'bg-[var(--brand-dark)]']">
+        <button v-for="tab in TABS" :key="tab.id" @click="activeTab = tab.id" :class="['px-4 md:px-5 py-2.5 text-xs md:text-sm font-semibold rounded-t-md transition-all flex items-center gap-2 whitespace-nowrap shrink-0', activeTab === tab.id ? 'bg-slate-50 text-[var(--brand)] font-bold border-t-2 border-t-[var(--accent)]' : 'text-blue-100 hover:bg-white/10']">
           <span v-html="tab.icon"></span> {{ tab.label }}
         </button>
       </div>
@@ -179,7 +165,7 @@
 
         <div v-else class="space-y-8 relative before:absolute before:inset-y-0 before:left-4 md:before:left-6 before:w-0.5 before:bg-slate-200 pl-8 md:pl-12">
           <div v-for="day in paginatedFeedDays" :key="day.date" class="relative group">
-            <div class="absolute left-[-32px] md:left-[-48px] w-6 h-6 md:w-8 md:h-8 rounded-full border-4 border-slate-50 bg-[#193099] shadow-sm z-10 flex items-center justify-center text-white text-[10px] font-bold">
+            <div class="absolute left-[-32px] md:left-[-48px] w-6 h-6 md:w-8 md:h-8 rounded-full border-4 border-slate-50 bg-[var(--brand)] shadow-sm z-10 flex items-center justify-center text-white text-[10px] font-bold">
               ✓
             </div>
             
@@ -273,7 +259,7 @@
             <svg class="w-4 h-4 text-blue-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
             <span>Need attendance across a custom date range? Generate and download multi-day attendance sheets in PDF or Excel.</span>
           </div>
-          <button @click="activeTab = 'reports'; reportViewMode = 'attendance'" class="text-xs font-bold bg-[#193099] hover:bg-[#12226e] text-white px-3 py-1.5 rounded transition-colors whitespace-nowrap shadow-sm">
+          <button @click="activeTab = 'reports'; reportViewMode = 'attendance'" class="text-xs font-bold bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white px-3 py-1.5 rounded transition-colors whitespace-nowrap shadow-sm">
             Generate Multi-Date Sheet →
           </button>
         </div>
@@ -331,7 +317,7 @@
         <div class="bg-white p-5 md:p-6 rounded-lg border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <div class="flex items-center gap-2 mb-1">
-              <span :class="['w-2.5 h-2.5 rounded-full shrink-0', activeCompany === 'Succeed International' ? 'bg-blue-600' : 'bg-[#6fb733]']"></span>
+              <span :class="['w-2.5 h-2.5 rounded-full shrink-0', 'bg-[var(--accent)]']"></span>
               <span class="text-xs font-bold uppercase tracking-wider text-slate-500">{{ activeCompany }} Workspace</span>
             </div>
             <h2 class="text-xl md:text-2xl font-black text-slate-900 tracking-tight">Project Activity & Attendance Reports</h2>
@@ -343,7 +329,7 @@
             <!-- PDF Activity Report -->
             <button 
               @click="downloadReportPDF" 
-              :class="['px-3.5 py-2 text-xs font-bold text-white rounded-md transition-colors flex items-center gap-1.5 shadow-sm', activeCompany === 'Succeed International' ? 'bg-blue-700 hover:bg-blue-800' : 'bg-[#193099] hover:bg-[#12226e]']"
+              :class="['px-3.5 py-2 text-xs font-bold text-white rounded-md transition-colors flex items-center gap-1.5 shadow-sm', 'bg-[var(--brand)] hover:bg-[var(--brand-dark)]']"
               title="Export complete activity logs report as formatted PDF"
             >
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
@@ -425,7 +411,7 @@
                 ]" 
                 :key="p.id" 
                 @click="setReportInterval(p.id)"
-                :class="['px-2.5 py-1 rounded text-xs font-semibold border transition-all', activeReportPreset === p.id ? (activeCompany === 'Succeed International' ? 'bg-blue-50 text-blue-700 border-blue-300' : 'bg-green-50 text-[#193099] border-[#6fb733]') : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50']"
+                :class="['px-2.5 py-1 rounded text-xs font-semibold border transition-all', activeReportPreset === p.id ? 'bg-[var(--brand-soft)] text-[var(--brand)] border-[var(--accent)]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50']"
               >
                 {{ p.label }}
               </button>
@@ -512,7 +498,7 @@
           <div class="bg-white p-4 md:p-5 rounded-lg border border-slate-200 shadow-sm flex flex-col justify-between">
             <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Productive Hours</span>
             <div class="mt-2 flex items-baseline justify-between">
-              <span :class="['text-2xl md:text-3xl font-black', activeCompany === 'Succeed International' ? 'text-blue-700' : 'text-[#193099]']">{{ reportTotalHours }}</span>
+              <span :class="['text-2xl md:text-3xl font-black', 'text-[var(--brand)]']">{{ reportTotalHours }}</span>
               <span class="text-xs font-semibold text-slate-500">hours logged</span>
             </div>
             <span class="text-[11px] text-slate-400 mt-1">Across all filtered logs</span>
@@ -827,7 +813,7 @@
                   <td class="py-3 px-4 text-center text-xs text-slate-600 font-semibold">{{ team.memberCount }}</td>
                   <td class="py-3 px-4 text-center text-xs font-semibold text-slate-700">{{ team.logCount }}</td>
                   <td class="py-3 px-4 text-center whitespace-nowrap">
-                    <span :class="['font-bold text-xs px-2.5 py-0.5 rounded-full border', activeCompany === 'Succeed International' ? 'bg-blue-50 text-blue-800 border-blue-200' : 'bg-green-50 text-[#193099] border-green-200']">
+                    <span :class="['font-bold text-xs px-2.5 py-0.5 rounded-full border', 'bg-[var(--brand-soft)] text-[var(--brand)] border-slate-200']">
                       {{ team.totalHours }} hrs
                     </span>
                   </td>
@@ -835,7 +821,7 @@
                     <div class="flex items-center gap-2 max-w-xs">
                       <div class="flex-1 bg-slate-100 rounded-full h-2 overflow-hidden">
                         <div 
-                          :class="['h-full rounded-full transition-all duration-300', activeCompany === 'Succeed International' ? 'bg-blue-600' : 'bg-[#193099]']" 
+                          :class="['h-full rounded-full transition-all duration-300', 'bg-[var(--brand)]']" 
                           :style="{ width: `${team.percentage}%` }"
                         ></div>
                       </div>
@@ -893,6 +879,7 @@
                     <label class="block text-[10px] text-slate-500 font-bold uppercase tracking-wider mb-1 lg:text-right">Status</label>
                     <select 
                       v-model="item.suggestionStatus"
+                      :disabled="authStore.user?.role !== 'admin'"
                       @change="updateSuggestionStatus(item.id, $event.target.value)"
                       :class="['text-xs font-bold px-3 py-1.5 rounded-lg border outline-none cursor-pointer', getStatusClass(item.suggestionStatus)]"
                     >
@@ -951,6 +938,8 @@
           </div>
         </div>
       </div>
+
+      <PendingRequests v-if="activeTab === 'users'" :company="activeCompany" @decided="fetchAllData" class="mb-6" />
 
       <div v-if="activeTab === 'users'" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Manage Teams & Add Student CRUD Panel (Admin Only) -->
@@ -1011,10 +1000,11 @@
               </div>
               <div>
                 <label class="block text-[10px] md:text-xs font-bold text-slate-500 uppercase mb-2">Password</label>
-                <input type="text" required v-model="newStudentPassword" placeholder="Password" class="w-full rounded-lg border border-slate-200 py-2 px-3 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+                <input type="text" required minlength="6" v-model="newStudentPassword" placeholder="Password" class="w-full rounded-lg border border-slate-200 py-2 px-3 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+                <p class="text-xs text-slate-500 mt-1.5">If the roll number already has an account, it is added to this project and keeps its own name and password.</p>
               </div>
               <button type="submit" :disabled="isSubmittingStudent" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 rounded-lg shadow-sm text-sm disabled:opacity-50">
-                Create Student
+                Add Student
               </button>
             </form>
           </div>
@@ -1043,7 +1033,8 @@
                 <tr v-else v-for="user in allUsers" :key="user.id" class="border-b border-slate-100 hover:bg-slate-50">
                   <template v-if="editingUser && editingUser.id === user.id">
                     <td class="p-3"><input type="text" v-model="editingUser.name" class="w-full border rounded px-2 py-1 text-sm outline-none focus:border-blue-500"></td>
-                    <td class="p-3"><input type="text" v-model="editingUser.rollNumber" class="w-full border rounded px-2 py-1 text-sm outline-none focus:border-blue-500"></td>
+                    <td class="p-3"><input type="text" v-model="editingUser.rollNumber" class="w-full border rounded px-2 py-1 text-sm outline-none focus:border-blue-500">
+                      <input type="text" v-model="editingUser.password" minlength="6" autocomplete="off" placeholder="New password (optional)" aria-label="New password" class="mt-1.5 w-full border rounded px-2 py-1 text-xs outline-none focus:border-blue-500"></td>
                     <td class="p-3">
                       <select v-model="editingUser.team" class="w-full border rounded px-2 py-1 text-sm outline-none focus:border-blue-500 bg-white">
                         <option value="">Unassigned</option>
@@ -1149,8 +1140,8 @@
                 
                 <div @click="toggleMoM(mom.id)" class="px-5 py-4 cursor-pointer hover:bg-slate-50 flex items-center justify-between group">
                   <div class="flex items-center gap-4">
-                    <div :class="['p-2.5 rounded-lg text-white shrink-0', mom.file_path ? 'bg-amber-500' : 'bg-blue-500']">
-                      <svg v-if="mom.file_path" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
+                    <div :class="['p-2.5 rounded-lg text-white shrink-0', mom.file_name ? 'bg-amber-500' : 'bg-blue-500']">
+                      <svg v-if="mom.file_name" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
                       <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                     </div>
                     <div>
@@ -1174,7 +1165,7 @@
                     </div>
                   </div>
 
-                  <div v-if="mom.file_path" class="bg-white border border-slate-200 rounded-lg p-3 md:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mt-3">
+                  <div v-if="mom.file_name" class="bg-white border border-slate-200 rounded-lg p-3 md:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mt-3">
                     <div class="flex items-center gap-3 overflow-hidden w-full">
                       <svg class="w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
                       <span class="text-xs md:text-sm font-medium text-slate-700 truncate">{{ mom.file_name }}</span>
@@ -1210,6 +1201,9 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { apiFetch, errorText, fetchMoMFileUrl, openMoMFile } from '../api'
+import { DEFAULT_THEME, hexToRgb, themeVars } from '../theme'
+import PendingRequests from '../components/PendingRequests.vue'
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 
@@ -1222,23 +1216,52 @@ const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 
-// Active Workspace Company
-const activeCompany = ref(route.query.company || authStore.selectedCompany || 'CallHealth')
+// Active Project
+const projects = ref([])
+const activeCompany = ref(route.query.company || authStore.selectedCompany || '')
+const activeProject = computed(() => projects.value.find(p => p.name === activeCompany.value) || DEFAULT_THEME)
 
 const switchCompany = (company) => {
-  activeCompany.value = company
-  authStore.setSelectedCompany(company)
-  router.replace({ query: { ...route.query, company } })
-  fetchAllData()
+  router.replace({ query: { company } })
 }
 
 watch(() => route.query.company, (newComp) => {
   if (newComp && newComp !== activeCompany.value) {
     activeCompany.value = newComp
     authStore.setSelectedCompany(newComp)
+    // These belong to the project we just left
+    editingUser.value = null
+    reportTeamFilter.value = ''
+    reportStudentFilter.value = ''
+    newStudentTeam.value = ''
     fetchAllData()
   }
 })
+
+const loadProjects = async () => {
+  try {
+    const res = await apiFetch('/api/projects/all')
+    if (res.ok) projects.value = await res.json()
+  } catch (err) {
+    console.error("Failed to load projects.", err)
+    return
+  }
+  // The remembered project may have been renamed
+  if (!projects.value.some(p => p.name === activeCompany.value) && authStore.user) router.replace('/admin/overview')
+}
+
+// Arriving from a student's name on the overview: show that student's logs for the same dates
+const openRequestedStudent = () => {
+  const { student, start, end } = route.query
+  if (!student) return
+  activeTab.value = 'reports'
+  reportStudentFilter.value = student
+  if (start && end) {
+    activeReportPreset.value = ''
+    reportStartDate.value = start
+    reportEndDate.value = end
+  }
+}
 
 // --- LOGOUT FUNCTION ---
 const handleLogout = () => {
@@ -1265,16 +1288,7 @@ const TABS = [
   { id: 'users', label: 'Users & Teams', icon: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>' }
 ]
 
-const AVAILABLE_TEAMS = ref(["Digi Yatra", "OCR", "FHIR", "MIRTH Connect", "ChatBot", "Blood Connect", "Management"])
-
-const BASE_ORDERED_ROLLS = [
-  "25E51M0503", "24E51A6634", "24E51A6614", "24E51A6633", 
-  "24E51A6628", "24E51A6641", "24E51A6609", "24E51A6665", 
-  "23E51A6650", "23E51A6783", "24E55A0312", "23E51A67C5", 
-  "23E51A0561", "23E51A0508", "23E51A6708", "23E51A6711", 
-  "24E55A6604", "23E51A0514", "23E51A6799", "23E51A0503", 
-  "24E51A6618", "24E51A6650", "23E51A05G4", "23E51A6673"
-]
+const AVAILABLE_TEAMS = ref([])
 
 // Core State
 const activeTab = ref('daily')
@@ -1368,29 +1382,30 @@ const resetReportFilters = () => {
 // --- API FETCHING ---
 const fetchAllData = async () => {
   try {
-    const comp = encodeURIComponent(activeCompany.value)
+    const requested = activeCompany.value
+    const comp = encodeURIComponent(requested)
     const [logsRes, usersRes, holidaysRes, momRes, teamsRes] = await Promise.all([
-      fetch(`${import.meta.env.VITE_API_BASE_URL}/api/logs?company=${comp}`),
-      fetch(`${import.meta.env.VITE_API_BASE_URL}/api/users/?company=${comp}`),
-      fetch(`${import.meta.env.VITE_API_BASE_URL}/api/holidays/?company=${comp}`),
-      fetch(`${import.meta.env.VITE_API_BASE_URL}/api/mom/?company=${comp}`),
-      fetch(`${import.meta.env.VITE_API_BASE_URL}/api/teams?company=${comp}`)
+      apiFetch(`/api/logs?company=${comp}`),
+      apiFetch(`/api/users/?company=${comp}`),
+      apiFetch(`/api/holidays/?company=${comp}`),
+      apiFetch(`/api/mom/?company=${comp}`),
+      apiFetch(`/api/teams?company=${comp}`)
     ])
     
-    // Correctly parse the JSON once per response
-    const logsData = await logsRes.json()
+    // Parse everything first, so a slow answer for the previous project can't overwrite this one
+    const [logsData, usersData, holidaysData, momData, teamsData] = await Promise.all(
+      [logsRes, usersRes, holidaysRes, momRes, teamsRes].map(res => res.json())
+    )
+    if (requested !== activeCompany.value) return
+
     allLogs.value = Array.isArray(logsData) ? logsData : []
     
-    const usersData = await usersRes.json()
     allUsers.value = Array.isArray(usersData) ? usersData : []
 
-    const holidaysData = await holidaysRes.json()
     allHolidays.value = Array.isArray(holidaysData) ? holidaysData : []
 
-    const momData = await momRes.json()
     allMoMs.value = Array.isArray(momData) ? momData : []
 
-    const teamsData = await teamsRes.json()
     if (Array.isArray(teamsData)) {
       allTeams.value = teamsData
       AVAILABLE_TEAMS.value = [...teamsData.map(t => t.name), "Management"]
@@ -1401,7 +1416,11 @@ const fetchAllData = async () => {
   }
 }
 
-onMounted(fetchAllData)
+onMounted(() => {
+  openRequestedStudent()
+  loadProjects()
+  if (activeCompany.value) fetchAllData()
+})
 
 // --- MoM LOGIC ---
 const handleFileUpload = (event) => {
@@ -1431,7 +1450,7 @@ const submitMoM = async () => {
   try {
     let res;
     if (momFormMode.value === 'text') {
-      res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/mom/text`, {
+      res = await apiFetch(`/api/mom/text`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1439,8 +1458,7 @@ const submitMoM = async () => {
           agenda: newMomAgenda.value,
           attendees: newMomAttendees.value,
           content: newMomContent.value,
-          company: activeCompany.value,
-          created_by: authStore.user?.name || 'Admin'
+          company: activeCompany.value
         })
       })
     } else {
@@ -1448,11 +1466,10 @@ const submitMoM = async () => {
       formData.append('date', newMomDate.value)
       formData.append('agenda', newMomAgenda.value)
       formData.append('attendees', newMomAttendees.value)
-      formData.append('created_by', authStore.user?.name || 'Admin')
       formData.append('company', activeCompany.value)
       formData.append('file', newMomFile.value)
 
-      res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/mom/upload`, {
+      res = await apiFetch(`/api/mom/upload`, {
         method: 'POST',
         body: formData 
       })
@@ -1476,14 +1493,11 @@ const submitMoM = async () => {
   }
 }
 
-const viewMoM = (id) => {
-  const url = `${import.meta.env.VITE_API_BASE_URL}/api/mom/download/${id}?company=${encodeURIComponent(activeCompany.value)}`
-  window.open(url, '_blank')
-}
+const viewMoM = (id) => openMoMFile(id, activeCompany.value)
 
 const downloadMoM = async (id, filename) => {
   try {
-    const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/mom/download/${id}?company=${encodeURIComponent(activeCompany.value)}`)
+    const res = await fetch(await fetchMoMFileUrl(id, activeCompany.value))
     if (!res.ok) throw new Error('File not found')
     
     const blob = await res.blob()
@@ -1503,7 +1517,7 @@ const downloadMoM = async (id, filename) => {
 const removeMoM = async (id) => {
   if (!confirm("Are you sure you want to permanently delete this meeting record?")) return
   try {
-    const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/mom/${id}?company=${encodeURIComponent(activeCompany.value)}`, { method: 'DELETE' })
+    const res = await apiFetch(`/api/mom/${id}?company=${encodeURIComponent(activeCompany.value)}`, { method: 'DELETE' })
     if (res.ok) await fetchAllData()
   } catch (err) {
     console.error(err)
@@ -1513,7 +1527,7 @@ const removeMoM = async (id) => {
 // --- HOLIDAY LOGIC ---
 const submitHoliday = async () => {
   try {
-    const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/holidays/`, {
+    const res = await apiFetch(`/api/holidays/`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ 
@@ -1527,8 +1541,7 @@ const submitHoliday = async () => {
       newHolidayDate.value = ''
       newHolidayName.value = ''
     } else {
-      const errorData = await res.json()
-      alert(`Error: ${errorData.detail || 'Could not declare holiday.'}`)
+      alert(`Error: ${await errorText(res, 'Could not declare holiday.')}`)
     }
   } catch (err) {
     alert("Network error. Could not connect to backend.")
@@ -1538,7 +1551,7 @@ const submitHoliday = async () => {
 const removeHoliday = async (id) => {
   if (!confirm("Are you sure you want to delete this holiday?")) return
   try {
-    const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/holidays/${id}?company=${encodeURIComponent(activeCompany.value)}`, { method: 'DELETE' })
+    const res = await apiFetch(`/api/holidays/${id}?company=${encodeURIComponent(activeCompany.value)}`, { method: 'DELETE' })
     if (res.ok) await fetchAllData()
   } catch (err) {
     console.error(err)
@@ -1547,21 +1560,26 @@ const removeHoliday = async (id) => {
 
 // --- USER MANAGEMENT LOGIC ---
 const startEdit = (user) => {
-  editingUser.value = { ...user }
+  editingUser.value = { ...user, password: '' }
 }
 
 const saveUserEdit = async () => {
   try {
-    const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/users/${editingUser.value.id}?company=${encodeURIComponent(activeCompany.value)}`, {
+    const res = await apiFetch(`/api/users/${editingUser.value.id}?company=${encodeURIComponent(activeCompany.value)}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...editingUser.value, company: activeCompany.value })
+      body: JSON.stringify({
+        name: editingUser.value.name,
+        rollNumber: editingUser.value.rollNumber,
+        team: editingUser.value.team || '',
+        password: editingUser.value.password || null
+      })
     })
     if (res.ok) {
       await fetchAllData()
       editingUser.value = null
     } else {
-      alert("Failed to update user profile.")
+      alert(await errorText(res, "Failed to update user profile."))
     }
   } catch (err) {
     alert("Network error.")
@@ -1569,9 +1587,9 @@ const saveUserEdit = async () => {
 }
 
 const removeUser = async (id) => {
-  if (!confirm("Are you sure you want to permanently remove this student from the project? This action cannot be undone.")) return
+  if (!confirm("Are you sure you want to permanently remove this student from this project? If it is their only project, their account is deleted too. This action cannot be undone.")) return
   try {
-    const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/users/${id}?company=${encodeURIComponent(activeCompany.value)}`, { method: 'DELETE' })
+    const res = await apiFetch(`/api/users/${id}?company=${encodeURIComponent(activeCompany.value)}`, { method: 'DELETE' })
     if (res.ok) await fetchAllData()
   } catch (err) {
     console.error(err)
@@ -1580,21 +1598,10 @@ const removeUser = async (id) => {
 
 // --- LOG COMPUTEDS & HELPERS ---
 const dynamicOrderedRolls = computed(() => {
-  if (activeCompany.value === 'CallHealth') {
-    const rolls = [...BASE_ORDERED_ROLLS]
-    allUsers.value.forEach(user => {
-      if (!rolls.includes(user.rollNumber) && user.rollNumber !== 'ADMIN' && user.rollNumber !== 'VIEWER') {
-        rolls.push(user.rollNumber)
-      }
-    })
-    return rolls
-  } else {
-    // Succeed International: strictly students registered for Succeed International
-    return allUsers.value
-      .filter(u => u.rollNumber !== 'ADMIN' && u.rollNumber !== 'VIEWER')
-      .map(u => u.rollNumber)
-      .sort()
-  }
+  const first = activeProject.value.rollOrder || []
+  const others = allUsers.value.map(u => u.rollNumber).filter(roll => !first.includes(roll))
+  // A project with its own order keeps it, with later students in the order they joined
+  return first.length ? [...first, ...others] : others.sort()
 })
 
 const filteredLogs = computed(() => {
@@ -1680,7 +1687,7 @@ const getStatusClass = (status) => {
 
 const updateSuggestionStatus = async (logId, status) => {
   try {
-    const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/logs/${logId}/suggestion-status?company=${encodeURIComponent(activeCompany.value)}`, {
+    const res = await apiFetch(`/api/logs/${logId}/suggestion-status?company=${encodeURIComponent(activeCompany.value)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status })
@@ -1985,9 +1992,8 @@ const downloadReportPDF = () => {
   }
 
   const doc = new jsPDF('landscape')
-  const isSucceed = activeCompany.value === 'Succeed International'
-  const primaryColor = isSucceed ? [30, 64, 175] : [25, 48, 153]
-  const accentColor = isSucceed ? [59, 130, 246] : [111, 183, 51]
+  const primaryColor = hexToRgb(activeProject.value.color)
+  const accentColor = hexToRgb(activeProject.value.accent)
 
   doc.setFillColor(...accentColor)
   doc.rect(0, 0, 297, 3, 'F')
@@ -2075,8 +2081,7 @@ const downloadStudentMatrixPDF = () => {
   }
 
   const doc = new jsPDF('portrait')
-  const isSucceed = activeCompany.value === 'Succeed International'
-  const primaryColor = isSucceed ? [30, 64, 175] : [25, 48, 153]
+  const primaryColor = hexToRgb(activeProject.value.color)
 
   doc.setFillColor(...primaryColor)
   doc.rect(0, 0, 210, 22, 'F')
@@ -2127,8 +2132,7 @@ const downloadSingleStudentPDF = (rollNumber) => {
   const totalH = studentLogs.reduce((acc, l) => acc + (Array.isArray(l.hours) ? l.hours.length : 0), 0)
 
   const doc = new jsPDF('landscape')
-  const isSucceed = activeCompany.value === 'Succeed International'
-  const primaryColor = isSucceed ? [30, 64, 175] : [25, 48, 153]
+  const primaryColor = hexToRgb(activeProject.value.color)
 
   doc.setFillColor(...primaryColor)
   doc.rect(0, 0, 297, 22, 'F')
@@ -2288,9 +2292,8 @@ const downloadIntervalAttendancePDF = () => {
   }
 
   const doc = new jsPDF('portrait')
-  const isSucceed = activeCompany.value === 'Succeed International'
-  const primaryColor = isSucceed ? [30, 64, 175] : [25, 48, 153]
-  const accentColor = isSucceed ? [59, 130, 246] : [111, 183, 51]
+  const primaryColor = hexToRgb(activeProject.value.color)
+  const accentColor = hexToRgb(activeProject.value.accent)
 
   // Top Accent Stripe
   doc.setFillColor(...accentColor)
@@ -2425,7 +2428,7 @@ const submitTeam = async () => {
   if (!newTeamName.value.trim()) return
   isSubmittingTeam.value = true
   try {
-    const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/teams`, {
+    const res = await apiFetch(`/api/teams`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ 
@@ -2438,8 +2441,7 @@ const submitTeam = async () => {
       await fetchAllData()
       alert("Team added successfully!")
     } else {
-      const errorData = await res.json()
-      alert(`Error: ${errorData.detail || 'Could not add team'}`)
+      alert(`Error: ${await errorText(res, 'Could not add team')}`)
     }
   } catch (err) {
     alert("Network error. Could not connect to backend.")
@@ -2451,7 +2453,7 @@ const submitTeam = async () => {
 const removeTeam = async (team) => {
   if (!confirm(`Are you sure you want to permanently delete the team "${team.name}"? This action cannot be undone.`)) return
   try {
-    const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/teams/${team.id}?company=${encodeURIComponent(activeCompany.value)}`, { method: 'DELETE' })
+    const res = await apiFetch(`/api/teams/${team.id}?company=${encodeURIComponent(activeCompany.value)}`, { method: 'DELETE' })
     if (res.ok) {
       await fetchAllData()
     } else {
@@ -2471,7 +2473,7 @@ const submitCreateStudent = async () => {
   
   isSubmittingStudent.value = true
   try {
-    const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/users/admin-create-student`, {
+    const res = await apiFetch(`/api/users/admin-create-student`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -2488,10 +2490,9 @@ const submitCreateStudent = async () => {
       newStudentTeam.value = ''
       newStudentPassword.value = 'Student@123'
       await fetchAllData()
-      alert("Student created successfully!")
+      alert("Student added successfully!")
     } else {
-      const errData = await res.json()
-      alert(`Error: ${errData.detail || 'Could not create student.'}`)
+      alert(`Error: ${await errorText(res, 'Could not create student.')}`)
     }
   } catch (err) {
     alert("Network error. Could not connect to backend.")

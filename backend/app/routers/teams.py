@@ -1,61 +1,43 @@
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
-from ..database import get_db
-from .. import models, schemas
 from typing import List, Optional
 
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from .. import models, schemas
+from ..auth import require_admin
+from ..database import get_db
+
 router = APIRouter(prefix="/api/teams", tags=["Teams"])
+
 
 @router.get("", response_model=List[schemas.TeamResponse], include_in_schema=False)
 @router.get("/", response_model=List[schemas.TeamResponse])
 def get_teams(company: Optional[str] = None, db: Session = Depends(get_db)):
-    m = models.get_company_models(company)
-    TeamModel = m["Team"]
-    return db.query(TeamModel).order_by(TeamModel.name.asc()).all()
+    """Public: the registration form needs this before anyone can log in"""
+    project = models.get_project(db, company)
+    return db.query(models.Team).filter_by(projectId=project.id).order_by(models.Team.name.asc()).all()
 
-@router.post("", response_model=schemas.TeamResponse, include_in_schema=False)
-@router.post("/", response_model=schemas.TeamResponse)
+
+@router.post("", response_model=schemas.TeamResponse, include_in_schema=False, dependencies=[Depends(require_admin)])
+@router.post("/", response_model=schemas.TeamResponse, dependencies=[Depends(require_admin)])
 def create_team(team_data: schemas.TeamCreate, db: Session = Depends(get_db)):
-    cleaned_name = team_data.name.strip()
-    if not cleaned_name:
-        raise HTTPException(status_code=400, detail="Team name cannot be empty")
-        
-    m = models.get_company_models(team_data.company)
-    TeamModel = m["Team"]
-    company_name = m["company_name"]
-    
-    existing = db.query(TeamModel).filter(TeamModel.name == cleaned_name).first()
-    if existing:
-        raise HTTPException(status_code=400, detail=f"Team '{cleaned_name}' already exists in {company_name}")
-    
-    new_team = TeamModel(name=cleaned_name, company=company_name)
-    db.add(new_team)
+    project = models.get_project(db, team_data.company)
+    name = models.clean_name(team_data.name)
+    if db.query(models.Team).filter_by(projectId=project.id, name=name).first():
+        raise HTTPException(status_code=400, detail=f"Team '{name}' already exists in {project.name}")
+    team = models.Team(projectId=project.id, name=name)
+    db.add(team)
     db.commit()
-    db.refresh(new_team)
-    return new_team
+    return team
 
-@router.delete("/{team_id}")
+
+@router.delete("/{team_id}", dependencies=[Depends(require_admin)])
 def delete_team(team_id: int, company: Optional[str] = None, db: Session = Depends(get_db)):
-    if company:
-        m = models.get_company_models(company)
-        TeamModel = m["Team"]
-        UserModel = m["User"]
-        db_team = db.query(TeamModel).filter(TeamModel.id == team_id).first()
-    else:
-        m = models.get_company_models("CallHealth")
-        TeamModel = m["Team"]
-        UserModel = m["User"]
-        db_team = db.query(TeamModel).filter(TeamModel.id == team_id).first()
-        if not db_team:
-            m = models.get_company_models("Succeed International")
-            TeamModel = m["Team"]
-            UserModel = m["User"]
-            db_team = db.query(TeamModel).filter(TeamModel.id == team_id).first()
-            
-    if not db_team:
+    project = models.get_project(db, company)
+    team = db.query(models.Team).filter_by(id=team_id, projectId=project.id).first()
+    if not team:
         raise HTTPException(status_code=404, detail="Team not found")
-        
-    db.query(UserModel).filter(UserModel.team == db_team.name).update({UserModel.team: ""})
-    db.delete(db_team)
+    db.query(models.Membership).filter_by(projectId=project.id, team=team.name).update({"team": ""})
+    db.delete(team)
     db.commit()
     return {"message": "Team deleted successfully"}

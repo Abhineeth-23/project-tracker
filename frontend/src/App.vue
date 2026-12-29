@@ -5,5 +5,20 @@
 </template>
 
 <script setup>
-// App.vue stays very clean in modern Vue!
+import { onMounted, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { useAuthStore } from './stores/auth'
+
+const router = useRouter()
+const authStore = useAuthStore()
+
+const onSessionExpired = () => {
+  if (!authStore.user) return
+  authStore.logout()
+  authStore.authError = 'Your session has expired. Please log in again.'
+  router.push('/login')
+}
+
+onMounted(() => window.addEventListener('session-expired', onSessionExpired))
+onUnmounted(() => window.removeEventListener('session-expired', onSessionExpired))
 </script>

@@ -1,145 +1,109 @@
-from sqlalchemy import Column, Integer, String, BigInteger, JSON
+import re
 from typing import Optional
+
+from fastapi import HTTPException
+from sqlalchemy import JSON, BigInteger, Column, ForeignKey, Integer, String, UniqueConstraint, func
+from sqlalchemy.orm import Session, relationship
+
 from .database import Base
 
-# ==========================================
-# 0. ABSTRACT MIXINS
-# ==========================================
-class UserMixin:
-    id = Column(Integer, primary_key=True, index=True)
-    name = Column(String)
-    rollNumber = Column(String, unique=True, index=True)
-    team = Column(String)
-    role = Column(String, default="user") 
+APPROVED = "approved"
+PENDING = "pending"
+REJECTED = "rejected"
+
+DEFAULT_COLOR = "#193099"
+DEFAULT_ACCENT = "#6fb733"
+
+
+class Project(Base):
+    """A project (company workspace). Everything else is scoped to one by projectId."""
+    __tablename__ = "projects"
+    id = Column(Integer, primary_key=True)
+    name = Column(String, unique=True, nullable=False)
+    description = Column(String, default="", nullable=False)
+    color = Column(String, default=DEFAULT_COLOR, nullable=False)
+    accent = Column(String, default=DEFAULT_ACCENT, nullable=False)
+    status = Column(String, default="active", nullable=False)  # active | archived
+    rollOrder = Column(JSON, default=list)  # roll numbers listed first in attendance exports
     createdAt = Column(BigInteger)
-    password = Column(String)
-
-class TeamMixin:
-    id = Column(Integer, primary_key=True, index=True)
-    name = Column(String, unique=True, index=True)
-
-class LogMixin:
-    id = Column(Integer, primary_key=True, index=True)
-    userId = Column(Integer)
-    name = Column(String)
-    rollNumber = Column(String)
-    team = Column(String)
-    hours = Column(JSON)
-    todayLog = Column(String)
-    tomorrowGoal = Column(String)
-    date = Column(String)
-    timestamp = Column(BigInteger)
-    suggestionType = Column("suggestiontype", String, nullable=True)
-    suggestionDescription = Column("suggestiondescription", String, nullable=True)
-    suggestionDeadline = Column("suggestiondeadline", String, nullable=True)
-    suggestionStatus = Column("suggestionstatus", String, default="Pending")
-
-class HolidayMixin:
-    id = Column(Integer, primary_key=True, index=True)
-    date = Column(String, index=True)
-    name = Column(String)
-
-class MoMMixin:
-    id = Column(Integer, primary_key=True, index=True)
-    date = Column(String)
-    agenda = Column(String)
-    attendees = Column(String, nullable=True)
-    content = Column(String, nullable=True)
-    created_by = Column(String)
-    file_name = Column(String, nullable=True)
-    file_path = Column(String, nullable=True)
 
 
-# ==========================================
-# 1. CALLHEALTH PHYSICAL TABLES
-# ==========================================
-class CallHealthUser(Base, UserMixin):
-    __tablename__ = "callhealth_users"
-    company = Column(String, default="CallHealth")
-
-class CallHealthTeam(Base, TeamMixin):
-    __tablename__ = "callhealth_teams"
-    company = Column(String, default="CallHealth")
-
-class CallHealthLog(Base, LogMixin):
-    __tablename__ = "callhealth_logs"
-    company = Column(String, default="CallHealth")
-
-class CallHealthHoliday(Base, HolidayMixin):
-    __tablename__ = "callhealth_holidays"
-    company = Column(String, default="CallHealth")
-
-class CallHealthMoM(Base, MoMMixin):
-    __tablename__ = "callhealth_moms"
-    company = Column(String, default="CallHealth")
-
-
-# ==========================================
-# 2. SUCCEED INTERNATIONAL PHYSICAL TABLES
-# ==========================================
-class SucceedUser(Base, UserMixin):
-    __tablename__ = "succeed_users"
-    company = Column(String, default="Succeed International")
-
-class SucceedTeam(Base, TeamMixin):
-    __tablename__ = "succeed_teams"
-    company = Column(String, default="Succeed International")
-
-class SucceedLog(Base, LogMixin):
-    __tablename__ = "succeed_logs"
-    company = Column(String, default="Succeed International")
-
-class SucceedHoliday(Base, HolidayMixin):
-    __tablename__ = "succeed_holidays"
-    company = Column(String, default="Succeed International")
-
-class SucceedMoM(Base, MoMMixin):
-    __tablename__ = "succeed_moms"
-    company = Column(String, default="Succeed International")
-
-
-# ==========================================
-# 3. LEGACY TABLES (KEPT FOR BACKUP & INTEGRITY)
-# ==========================================
 class User(Base):
-    __tablename__ = "users"
-    id = Column(Integer, primary_key=True, index=True)
+    """One account per student, however many projects they belong to."""
+    __tablename__ = "tracker_users"
+    id = Column(Integer, primary_key=True)
     name = Column(String)
-    rollNumber = Column(String, unique=True, index=True)
-    team = Column(String)
-    role = Column(String, default="user") 
-    company = Column(String, default="CallHealth", index=True)
+    rollNumber = Column(String, unique=True, index=True, nullable=False)
+    role = Column(String, default="student", nullable=False)
+    passwordHash = Column(String, nullable=False)
     createdAt = Column(BigInteger)
-    password = Column(String)
+    memberships = relationship(
+        "Membership", back_populates="user", cascade="all, delete-orphan", order_by="Membership.id"
+    )
 
-class Log(Base):
-    __tablename__ = "logs"
-    id = Column(Integer, primary_key=True, index=True)
+
+class ProjectScoped:
+    @property
+    def company(self):
+        return self.project.name
+
+
+class Membership(Base, ProjectScoped):
+    __tablename__ = "project_memberships"
+    __table_args__ = (UniqueConstraint("projectId", "userId"),)
+    id = Column(Integer, primary_key=True)
+    projectId = Column(Integer, ForeignKey("projects.id"), index=True, nullable=False)
+    userId = Column(Integer, ForeignKey("tracker_users.id", ondelete="CASCADE"), index=True, nullable=False)
+    team = Column(String, default="")
+    status = Column(String, default=PENDING, nullable=False)
+    requestedAt = Column(BigInteger)
+    decidedAt = Column(BigInteger, nullable=True)
+    project = relationship("Project")
+    user = relationship("User", back_populates="memberships")
+
+
+class Team(Base, ProjectScoped):
+    __tablename__ = "project_teams"
+    __table_args__ = (UniqueConstraint("projectId", "name"),)
+    id = Column(Integer, primary_key=True)
+    projectId = Column(Integer, ForeignKey("projects.id"), index=True, nullable=False)
+    name = Column(String, nullable=False)
+    project = relationship("Project")
+
+
+class Log(Base, ProjectScoped):
+    __tablename__ = "project_logs"
+    id = Column(Integer, primary_key=True)
+    projectId = Column(Integer, ForeignKey("projects.id"), index=True, nullable=False)
     userId = Column(Integer)
     name = Column(String)
-    rollNumber = Column(String)
+    rollNumber = Column(String, index=True)
     team = Column(String)
     hours = Column(JSON)
     todayLog = Column(String)
     tomorrowGoal = Column(String)
-    date = Column(String)
+    date = Column(String, index=True)
     timestamp = Column(BigInteger)
-    company = Column(String, default="CallHealth", index=True)
-    suggestionType = Column("suggestiontype", String, nullable=True)
-    suggestionDescription = Column("suggestiondescription", String, nullable=True)
-    suggestionDeadline = Column("suggestiondeadline", String, nullable=True)
-    suggestionStatus = Column("suggestionstatus", String, default="Pending")
+    suggestionType = Column(String, nullable=True)
+    suggestionDescription = Column(String, nullable=True)
+    suggestionDeadline = Column(String, nullable=True)
+    suggestionStatus = Column(String, default="Pending")
+    project = relationship("Project")
 
-class Holiday(Base):
-    __tablename__ = "holidays"
-    id = Column(Integer, primary_key=True, index=True)
+
+class Holiday(Base, ProjectScoped):
+    __tablename__ = "project_holidays"
+    id = Column(Integer, primary_key=True)
+    projectId = Column(Integer, ForeignKey("projects.id"), index=True, nullable=False)
     date = Column(String, index=True)
     name = Column(String)
-    company = Column(String, default="CallHealth", index=True)
+    project = relationship("Project")
 
-class MoM(Base):
-    __tablename__ = "moms"
-    id = Column(Integer, primary_key=True, index=True)
+
+class MoM(Base, ProjectScoped):
+    __tablename__ = "project_moms"
+    id = Column(Integer, primary_key=True)
+    projectId = Column(Integer, ForeignKey("projects.id"), index=True, nullable=False)
     date = Column(String)
     agenda = Column(String)
     attendees = Column(String, nullable=True)
@@ -147,34 +111,22 @@ class MoM(Base):
     created_by = Column(String)
     file_name = Column(String, nullable=True)
     file_path = Column(String, nullable=True)
-    company = Column(String, default="CallHealth", index=True)
-
-class Team(Base):
-    __tablename__ = "teams"
-    id = Column(Integer, primary_key=True, index=True)
-    name = Column(String, index=True)
-    company = Column(String, default="CallHealth", index=True)
+    project = relationship("Project")
 
 
-# ==========================================
-# 4. DYNAMIC COMPANY RESOLVER
-# ==========================================
-def get_company_models(company: Optional[str] = None):
-    comp = (company or "CallHealth").strip().lower()
-    if "succeed" in comp:
-        return {
-            "User": SucceedUser,
-            "Team": SucceedTeam,
-            "Log": SucceedLog,
-            "Holiday": SucceedHoliday,
-            "MoM": SucceedMoM,
-            "company_name": "Succeed International"
-        }
-    return {
-        "User": CallHealthUser,
-        "Team": CallHealthTeam,
-        "Log": CallHealthLog,
-        "Holiday": CallHealthHoliday,
-        "MoM": CallHealthMoM,
-        "company_name": "CallHealth"
-    }
+def clean_name(name: Optional[str]) -> str:
+    return re.sub(r"\s+", " ", name or "").strip()
+
+
+def find_project(db: Session, company: Optional[str]) -> Optional[Project]:
+    return db.query(Project).filter(func.lower(Project.name) == clean_name(company).lower()).first()
+
+
+def get_project(db: Session, company: Optional[str]) -> Project:
+    """Resolve a project by name. Unknown names are an error, never a fallback."""
+    if not clean_name(company):
+        raise HTTPException(status_code=400, detail="A project (company) is required.")
+    project = find_project(db, company)
+    if not project:
+        raise HTTPException(status_code=404, detail=f"Project '{company}' not found.")
+    return project
