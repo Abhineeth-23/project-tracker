@@ -61,14 +61,21 @@ def _session(user: models.User, with_token: bool = False) -> schemas.SessionResp
 
 @router.post("/register", response_model=schemas.SessionResponse)
 def register_user(user_data: schemas.UserCreate, db: Session = Depends(get_db)):
-    """Create an account with its first project. Further projects need admin approval."""
+    """Create an account in the invite's project. Further projects need admin approval."""
+    invite = models.open_invites(db).filter_by(token=user_data.invite).first()
+    if not invite:
+        raise HTTPException(
+            status_code=403,
+            detail=models.INVITE_CLOSED if user_data.invite else "Registration is by invite only. Ask the "
+            "administrator for an invite link.",
+        )
     roll = _clean_roll(user_data.rollNumber)
     if db.query(models.User).filter_by(rollNumber=roll).first():
         raise HTTPException(
             status_code=400,
             detail="Roll number already registered. Log in and use 'My Projects' to join another project.",
         )
-    project = models.get_project(db, user_data.company)
+    project = invite.project
     if project.status != "active":
         raise HTTPException(status_code=400, detail=f"{project.name} is not open for registration.")
     user = models.User(
@@ -77,13 +84,19 @@ def register_user(user_data: schemas.UserCreate, db: Session = Depends(get_db)):
     user.memberships.append(
         models.Membership(
             projectId=project.id,
-            team=_check_team(db, project, user_data.team),
+            team=_check_team(db, project, invite.team or user_data.team),
             status=models.APPROVED,
             requestedAt=_now(),
             decidedAt=_now(),
         )
     )
     db.add(user)
+    # Counted in the database, so simultaneous registrations can't go over the limit
+    if not models.open_invites(db).filter_by(id=invite.id).update(
+        {"uses": models.Invite.uses + 1}, synchronize_session=False
+    ):
+        db.rollback()
+        raise HTTPException(status_code=403, detail=models.INVITE_CLOSED)
     db.commit()
     return _session(user, with_token=True)
 

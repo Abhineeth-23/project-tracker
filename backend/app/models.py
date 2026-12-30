@@ -1,4 +1,5 @@
 import re
+import time
 from typing import Optional
 
 from fastapi import HTTPException
@@ -10,6 +11,8 @@ from .database import Base
 APPROVED = "approved"
 PENDING = "pending"
 REJECTED = "rejected"
+
+INVITE_CLOSED = "This invite link has expired or has already been used. Ask the administrator for a new one."
 
 DEFAULT_COLOR = "#193099"
 DEFAULT_ACCENT = "#6fb733"
@@ -71,6 +74,20 @@ class Team(Base, ProjectScoped):
     project = relationship("Project")
 
 
+class Invite(Base, ProjectScoped):
+    """A link that lets up to maxUses new students register for one project."""
+    __tablename__ = "project_invites"
+    id = Column(Integer, primary_key=True)
+    token = Column(String, unique=True, nullable=False)
+    projectId = Column(Integer, ForeignKey("projects.id"), index=True, nullable=False)
+    team = Column(String, default="", nullable=False)  # empty: the student picks
+    maxUses = Column(Integer, default=1, nullable=False)
+    uses = Column(Integer, default=0, nullable=False)
+    createdAt = Column(BigInteger, nullable=False)
+    expiresAt = Column(BigInteger, nullable=False)
+    project = relationship("Project")
+
+
 class Log(Base, ProjectScoped):
     __tablename__ = "project_logs"
     id = Column(Integer, primary_key=True)
@@ -112,6 +129,11 @@ class MoM(Base, ProjectScoped):
     file_name = Column(String, nullable=True)
     file_path = Column(String, nullable=True)
     project = relationship("Project")
+
+
+def open_invites(db: Session):
+    """Invites that can still be used"""
+    return db.query(Invite).filter(Invite.uses < Invite.maxUses, Invite.expiresAt > int(time.time() * 1000))
 
 
 def clean_name(name: Optional[str]) -> str:

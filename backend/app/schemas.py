@@ -44,10 +44,11 @@ class ProjectStaffResponse(ProjectResponse):
 
 # --- Users ---
 class UserCreate(BaseModel):
+    """The project comes from the invite, and so does the team if the invite sets one."""
+    invite: str = ""
     name: Name
     rollNumber: Name
     team: Optional[str] = ""
-    company: str
     password: NewPassword
 
 
@@ -128,6 +129,31 @@ class MembershipResponse(BaseModel):
     status: str
     requestedAt: Optional[int] = None
     currentProjects: List[str] = []
+
+
+# --- Invites ---
+class InviteCreate(BaseModel):
+    company: str
+    team: Optional[str] = ""
+    maxUses: int = Field(default=1, ge=1, le=500)
+    days: int = Field(default=7, ge=1, le=90)
+
+
+class InviteResponse(FromORM):
+    id: int
+    token: str
+    company: str
+    team: str
+    maxUses: int
+    uses: int
+    expiresAt: int
+
+
+class InvitePublic(BaseModel):
+    """What the registration form shows. teams is empty when the invite already sets the team."""
+    company: str
+    team: str
+    teams: List[str]
 
 
 # --- Logs ---

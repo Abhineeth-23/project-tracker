@@ -2,8 +2,10 @@
 
 Daily logs, attendance, meetings and reports for student project teams, across any number of projects.
 
-- **Students** log their work, and can ask to join more than one project. The administrator approves each extra one.
+- **Students** register with an invite link, log their work, and can ask to join more than one project. The administrator approves each extra one.
 - **The administrator** sees every project on one dashboard, can open any project, and adds or archives projects.
+- **Registration is by invite only.** The administrator creates links under Users & Teams in a project, each for a set number
+  of students and days, and can revoke them.
 - **The viewer** sees the same dashboards, read-only.
 
 **Stack:** Vue 3 and Vite (`frontend/`), FastAPI and PostgreSQL (`backend/`), Supabase Storage for meeting files.

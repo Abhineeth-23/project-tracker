@@ -67,7 +67,7 @@ export const useAuthStore = defineStore('auth', () => {
     authenticate('/api/users/login', { rollNumber, password }, 'Invalid roll number or password.', saveStudent)
 
   const register = (userData) =>
-    authenticate('/api/users/register', userData, 'Roll number already exists or invalid data.', saveStudent)
+    authenticate('/api/users/register', userData, 'Could not create this account.', saveStudent)
 
   const adminLogin = (username, password) =>
     authenticate('/api/users/admin-login', { username, password }, 'Invalid username or password.', saveUser)

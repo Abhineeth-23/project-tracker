@@ -16,8 +16,16 @@
       <div class="p-6">
         <div class="flex space-x-1 mb-6 bg-slate-100 p-1 rounded-md">
           <button @click="authMode = 'login'" :class="['flex-1 py-1.5 rounded text-xs font-semibold transition-all uppercase tracking-wide', authMode === 'login' ? 'bg-white text-[#4db03c] shadow-sm' : 'text-slate-600 hover:text-slate-900']">Student</button>
-          <button @click="switchToRegister" :class="['flex-1 py-1.5 rounded text-xs font-semibold transition-all uppercase tracking-wide', authMode === 'register' ? 'bg-white text-[#4db03c] shadow-sm' : 'text-slate-600 hover:text-slate-900']">Register</button>
+          <button v-if="invite" @click="authMode = 'register'" :class="['flex-1 py-1.5 rounded text-xs font-semibold transition-all uppercase tracking-wide', authMode === 'register' ? 'bg-white text-[#4db03c] shadow-sm' : 'text-slate-600 hover:text-slate-900']">Register</button>
           <button @click="authMode = 'admin'" :class="['flex-1 py-1.5 rounded text-xs font-semibold transition-all uppercase tracking-wide', authMode === 'admin' ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900']">Admin</button>
+        </div>
+
+        <p v-if="isCheckingInvite" role="status" class="mb-4 p-2.5 bg-slate-50 text-slate-600 text-xs rounded-md border border-slate-200 text-center">
+          Checking your invite link. This can take up to a minute.
+        </p>
+
+        <div v-if="inviteError && authMode === 'login'" class="mb-4 p-2.5 bg-amber-50 text-amber-800 text-xs rounded-md border border-amber-200 text-center font-medium">
+          {{ inviteError }}
         </div>
 
         <div v-if="authStore.authError" class="mb-4 p-2.5 bg-red-50 text-red-700 text-xs rounded-md border border-red-200 text-center font-medium">
@@ -43,10 +51,14 @@
           <button type="submit" :disabled="authStore.isLoading" class="w-full bg-[#4db03c] hover:bg-[#439c34] text-white font-semibold py-2.5 rounded-md transition-colors text-sm disabled:opacity-70">
             Login to Workspace
           </button>
+          <p v-if="!invite && !isCheckingInvite" class="text-[11px] text-slate-500 text-center">New here? Registration is by invite only. Ask your administrator for an invite link.</p>
         </form>
 
         <!-- Student Registration -->
-        <form v-if="authMode === 'register'" @submit.prevent="handleRegister" class="space-y-3.5">
+        <form v-if="authMode === 'register' && invite" @submit.prevent="handleRegister" class="space-y-3.5">
+          <p class="p-2.5 bg-emerald-50 text-emerald-900 text-xs rounded-md border border-emerald-200 text-center">
+            You're invited to join <strong>{{ invite.company }}</strong><template v-if="invite.team"> in the <strong>{{ invite.team }}</strong> team</template>.
+          </p>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
             <input type="text" required v-model="regName" class="w-full rounded-md border border-slate-300 py-2 px-3 text-sm focus:ring-2 focus:ring-[#4db03c] focus:border-[#4db03c] outline-none" placeholder="John Doe">
@@ -56,38 +68,17 @@
             <input type="text" required v-model="regRoll" class="w-full rounded-md border border-slate-300 py-2 px-3 text-sm focus:ring-2 focus:ring-[#4db03c] focus:border-[#4db03c] outline-none" placeholder="e.g. 24E51A6634">
           </div>
 
-          <!-- Select Project -->
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Select Project</label>
+          <!-- Team, unless the invite already sets it -->
+          <div v-if="!invite.team">
+            <label for="reg-team" class="block text-xs font-semibold text-slate-700 mb-1">Select Team</label>
             <select 
-              v-model="regCompany" 
-              required
-              class="w-full rounded-md border border-slate-300 py-2 px-3 text-sm focus:ring-2 focus:ring-[#4db03c] focus:border-[#4db03c] outline-none bg-white text-slate-800 font-medium"
-            >
-              <option value="" disabled>{{ projects.length ? 'Choose a project' : 'Loading projects...' }}</option>
-              <option v-for="project in projects" :key="project.id" :value="project.name">{{ project.name }}</option>
-            </select>
-          </div>
-
-          <!-- Dynamic Team Selection -->
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label class="block text-xs font-semibold text-slate-700">Select Team</label>
-              <span v-if="isFetchingTeams" class="text-[10px] text-[#4db03c] font-medium">Loading teams...</span>
-            </div>
-            <select 
+              id="reg-team"
               v-model="regTeam" 
-              :disabled="isFetchingTeams"
-              class="w-full rounded-md border border-slate-300 py-2 px-3 text-sm focus:ring-2 focus:ring-[#4db03c] focus:border-[#4db03c] outline-none bg-white text-slate-800 disabled:bg-slate-50 disabled:text-slate-400"
+              class="w-full rounded-md border border-slate-300 py-2 px-3 text-sm focus:ring-2 focus:ring-[#4db03c] focus:border-[#4db03c] outline-none bg-white text-slate-800"
             >
               <option value="">Unassigned (Assign Later)</option>
-              <option v-for="team in availableRegTeams" :key="team.id || team.name" :value="team.name">
-                {{ team.name }}
-              </option>
+              <option v-for="team in invite.teams" :key="team" :value="team">{{ team }}</option>
             </select>
-            <p v-if="regCompany" class="text-[11px] text-slate-500 mt-1">
-              Showing {{ availableRegTeams.length }} team{{ availableRegTeams.length === 1 ? '' : 's' }} in {{ regCompany }}
-            </p>
           </div>
 
           <div>
@@ -132,11 +123,12 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { apiFetch } from '../api'
+import { apiFetch, errorText } from '../api'
 
+const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 
@@ -149,54 +141,33 @@ const loginRoll = ref('')
 const loginPass = ref('')
 const regName = ref('')
 const regRoll = ref('')
-const regCompany = ref('')
 const regTeam = ref('')
 const regPass = ref('')
 const adminUser = ref('')
 const adminPass = ref('')
 
-const projects = ref([])
-const availableRegTeams = ref([])
-const isFetchingTeams = ref(false)
+// Registration is only offered to someone who opened a valid invite link (/?invite=...)
+const inviteToken = String(route.query.invite || '')
+const invite = ref(null)
+const inviteError = ref('')
+const isCheckingInvite = ref(Boolean(inviteToken))
 
-const fetchTeamsForCompany = async (company) => {
-  isFetchingTeams.value = true
-  regTeam.value = ''
-  availableRegTeams.value = []
-  let teams = []
+onMounted(async () => {
+  if (!inviteToken) return
   try {
-    const res = await apiFetch(`/api/teams?company=${encodeURIComponent(company)}`)
-    if (res.ok) teams = await res.json()
+    const res = await apiFetch(`/api/invites/${encodeURIComponent(inviteToken)}`)
+    if (res.ok) {
+      invite.value = await res.json()
+      authMode.value = 'register'
+    } else {
+      inviteError.value = `${await errorText(res, 'This invite link could not be opened.')} Already registered? Log in below.`
+    }
   } catch (err) {
-    console.error("Failed to load project teams:", err)
-  }
-  if (company !== regCompany.value) return // another project was picked meanwhile
-  availableRegTeams.value = teams
-  isFetchingTeams.value = false
-}
-
-// Whenever the user picks a project, load its teams
-watch(regCompany, (newVal) => {
-  if (newVal) {
-    fetchTeamsForCompany(newVal)
+    inviteError.value = 'Could not check your invite link. Refresh the page to try again.'
+  } finally {
+    isCheckingInvite.value = false
   }
 })
-
-const fetchProjects = async () => {
-  try {
-    const res = await apiFetch('/api/projects')
-    if (res.ok) projects.value = await res.json()
-  } catch (err) {
-    console.error("Failed to load projects:", err)
-  }
-}
-
-const switchToRegister = () => {
-  authMode.value = 'register'
-  if (projects.value.length === 0) fetchProjects()
-}
-
-onMounted(fetchProjects)
 
 const handleLogin = async () => {
   const success = await authStore.login(loginRoll.value, loginPass.value)
@@ -207,7 +178,7 @@ const handleRegister = async () => {
   const success = await authStore.register({
     name: regName.value,
     rollNumber: regRoll.value,
-    company: regCompany.value,
+    invite: inviteToken,
     team: regTeam.value,
     password: regPass.value
   })

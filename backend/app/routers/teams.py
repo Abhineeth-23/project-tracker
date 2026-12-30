@@ -13,7 +13,7 @@ router = APIRouter(prefix="/api/teams", tags=["Teams"])
 @router.get("", response_model=List[schemas.TeamResponse], include_in_schema=False)
 @router.get("/", response_model=List[schemas.TeamResponse])
 def get_teams(company: Optional[str] = None, db: Session = Depends(get_db)):
-    """Public: the registration form needs this before anyone can log in"""
+    """Public: team names only"""
     project = models.get_project(db, company)
     return db.query(models.Team).filter_by(projectId=project.id).order_by(models.Team.name.asc()).all()
 
@@ -38,6 +38,7 @@ def delete_team(team_id: int, company: Optional[str] = None, db: Session = Depen
     if not team:
         raise HTTPException(status_code=404, detail="Team not found")
     db.query(models.Membership).filter_by(projectId=project.id, team=team.name).update({"team": ""})
+    db.query(models.Invite).filter_by(projectId=project.id, team=team.name).update({"team": ""})
     db.delete(team)
     db.commit()
     return {"message": "Team deleted successfully"}

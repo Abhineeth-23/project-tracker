@@ -21,7 +21,7 @@ def _check_name(db: Session, name: str, own_id: int | None = None) -> str:
 
 @router.get("", response_model=List[schemas.ProjectResponse])
 def list_active_projects(db: Session = Depends(get_db)):
-    """Public: the registration form needs this before anyone can log in"""
+    """Public: active projects, which students can ask to join"""
     return db.query(models.Project).filter(models.Project.status == "active").order_by(models.Project.id).all()
 
 

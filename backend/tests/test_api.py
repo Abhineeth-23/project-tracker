@@ -1,7 +1,8 @@
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from conftest import Api, student
+from conftest import Api, staff, student
+from sqlalchemy import text
 
 from app import auth
 from app.database import engine
@@ -16,15 +17,20 @@ def reset_throttle():
 
 @pytest.fixture(scope="module")
 def project():
-    from conftest import staff
-
     staff("admin")("POST", "/api/projects", json={"name": "  Third   Project ", "teams": ["Alpha", "Alpha", "Beta"]})
     return "Third Project"
 
 
 def new_student(roll, company=CH, team=""):
-    body = {"name": roll, "rollNumber": roll, "company": company, "team": team, "password": "secret1"}
-    return Api(Api()("POST", "/api/users/register", json=body)["token"])
+    return Api(Api()("POST", "/api/users/register", json=signup(roll, invite(company), team=team))["token"])
+
+
+def invite(company=CH, **extra):
+    return staff("admin")("POST", "/api/invites", json={"company": company, **extra})["token"]
+
+
+def signup(roll, token, **extra):
+    return {"name": roll, "rollNumber": roll, "password": "secret1", "invite": token, **extra}
 
 
 def log(company, date="2026-12-10", **extra):
@@ -62,13 +68,15 @@ def test_archived_project_is_closed_but_keeps_its_data(admin, anon):
     pid = admin("POST", "/api/projects", json={"name": "Old", "teams": []})["id"]
     me = new_student("ARCH1", "Old")
     me("POST", "/api/logs", json=log("Old"))
+    link = invite("Old")
     admin("PUT", f"/api/projects/{pid}", json={"status": "archived"})
     assert "Old" not in [p["name"] for p in anon("GET", "/api/projects")]
     assert "Old" in [p["name"] for p in admin("GET", "/api/projects/all")]
     me("POST", "/api/logs", 409, json=log("Old"))
     assert len(me("GET", "/api/logs?company=Old")) == 1
-    body = {"name": "x", "rollNumber": "ARCH2", "company": "Old", "password": "secret1"}
-    anon("POST", "/api/users/register", 400, json=body)
+    anon("POST", "/api/users/register", 400, json=signup("ARCH2", link))
+    anon("GET", f"/api/invites/{link}", 404)
+    admin("POST", "/api/invites", 400, json={"company": "Old"})
     admin("PUT", f"/api/projects/{pid}", json={"name": "Old Renamed", "status": "active"})
     assert me("GET", "/api/users/me")["company"] == "Old Renamed"
 
@@ -114,8 +122,70 @@ def test_rejected_request_gives_no_access_and_can_be_retried(project, admin):
 
 def test_registering_twice_cannot_skip_approval(project, anon):
     new_student("TWICE1")
-    body = {"name": "x", "rollNumber": "twice1", "company": project, "password": "secret1"}
-    anon("POST", "/api/users/register", 400, json=body)
+    link = invite(project)
+    anon("POST", "/api/users/register", 400, json=signup("twice1", link))
+    anon("POST", "/api/users/register", json=signup("TWICE2", link))  # the failed attempt didn't use the invite up
+
+
+# --- Registration is by invite only ---
+def test_registering_needs_a_valid_invite(anon):
+    old_form = {"name": "x", "rollNumber": "INV0", "company": CH, "password": "secret1"}
+    assert "invite only" in anon("POST", "/api/users/register", 403, json=old_form)["detail"]
+    anon("POST", "/api/users/register", 403, json=signup("INV0", "made-up"))
+    anon("GET", "/api/invites/made-up", 404)
+
+
+def test_invite_decides_the_project_and_team(project, anon):
+    link = invite(project, team="Beta")
+    assert anon("GET", f"/api/invites/{link}") == {"company": project, "team": "Beta", "teams": []}
+    me = anon("POST", "/api/users/register", json=signup("INV1", link, company=CH, team="Alpha"))
+    assert [(p["company"], p["team"], p["status"]) for p in me["projects"]] == [(project, "Beta", "approved")]
+
+    link = invite(project)
+    assert anon("GET", f"/api/invites/{link}")["teams"] == ["Alpha", "Beta"]
+    anon("POST", "/api/users/register", 400, json=signup("INV2", link, team="Nope"))
+    assert anon("POST", "/api/users/register", json=signup("INV2", link, team="Alpha"))["team"] == "Alpha"
+
+
+def test_invite_stops_after_its_uses_or_expiry_or_when_revoked(project, admin, anon):
+    link = invite(project, maxUses=2)
+    for roll in ("USE1", "USE2"):
+        anon("POST", "/api/users/register", json=signup(roll, link))
+    anon("POST", "/api/users/register", 403, json=signup("USE3", link))
+    assert link not in [i["token"] for i in admin("GET", f"/api/invites?company={project}")]
+
+    expired = invite(project)
+    with engine.begin() as conn:
+        conn.execute(text('UPDATE project_invites SET "expiresAt" = 1 WHERE token = :t'), {"t": expired})
+    anon("POST", "/api/users/register", 403, json=signup("USE3", expired))
+
+    revoked = admin("POST", "/api/invites", json={"company": project})
+    admin("DELETE", f"/api/invites/{revoked['id']}")
+    anon("POST", "/api/users/register", 403, json=signup("USE3", revoked["token"]))
+
+
+@pytest.mark.skipif(engine.dialect.name != "postgresql", reason="SQLite has no row locks")
+def test_simultaneous_registrations_cannot_exceed_the_limit(project, anon):
+    link = invite(project, maxUses=2)
+    with ThreadPoolExecutor(6) as pool:
+        codes = list(pool.map(
+            lambda i: anon.http.post("/api/users/register", json=signup(f"RUSH{i}", link)).status_code, range(6)
+        ))
+    assert sorted(codes) == [200] * 2 + [403] * 4
+
+
+def test_deleting_a_team_keeps_its_invites_working(project, admin, anon):
+    team = admin("POST", "/api/teams", json={"name": "Brief", "company": project})
+    link = invite(project, team="Brief")
+    admin("DELETE", f"/api/teams/{team['id']}?company={project}")
+    assert anon("POST", "/api/users/register", json=signup("BRIEF1", link))["team"] == ""
+
+
+def test_only_the_admin_sees_and_makes_invites(project, anon, viewer):
+    for api, code in ((anon, 401), (viewer, 403), (new_student("PEEK1"), 403)):
+        api("GET", f"/api/invites?company={project}", code)
+        api("POST", "/api/invites", code, json={"company": project})
+        api("DELETE", "/api/invites/1", code)
 
 
 def test_admin_can_add_and_remove_an_existing_student(project, admin):

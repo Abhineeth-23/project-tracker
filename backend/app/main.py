@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .bootstrap import prepare_database
-from .routers import holidays, logs, memberships, mom, overview, projects, teams, users
+from .routers import holidays, invites, logs, memberships, mom, overview, projects, teams, users
 
 prepare_database()
 
@@ -25,7 +25,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for module in (projects, users, memberships, teams, logs, holidays, mom, overview):
+for module in (projects, users, invites, memberships, teams, logs, holidays, mom, overview):
     app.include_router(module.router)
 
 @app.get("/")

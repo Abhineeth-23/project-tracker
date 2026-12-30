@@ -976,6 +976,8 @@
             </div>
           </div>
 
+          <InviteLinks :company="activeCompany" :teams="allTeams" />
+
           <!-- Add New Student Panel -->
           <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 md:p-6 h-fit">
             <h3 class="text-base md:text-lg font-bold text-teal-700 flex items-center gap-2 mb-6">
@@ -1204,6 +1206,7 @@ import { useAuthStore } from '../stores/auth'
 import { apiFetch, errorText, fetchMoMFileUrl, openMoMFile } from '../api'
 import { DEFAULT_THEME, hexToRgb, themeVars } from '../theme'
 import PendingRequests from '../components/PendingRequests.vue'
+import InviteLinks from '../components/InviteLinks.vue'
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 
